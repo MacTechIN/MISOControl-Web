@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MISOControl 펌웨어 상세 구조 시각화 (제어 상태 머신 · GPIO 핀 매핑 · 버튼/출력 로직)</title>
+<style>
+  :root {
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+    --gray-soft: #f1f5f9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+  header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #0284c7 100%);
+    color: #fff;
+    padding: 32px 24px 24px;
+    box-shadow: 0 4px 16px rgba(30,58,138,0.18);
+  }
+  .header-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 13px;
+    opacity: 0.9;
+    margin-bottom: 10px;
+  }
+  .meta-pill {
+    background: rgba(255,255,255,0.16);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    font-weight: 700;
+  }
+  header p {
+    margin: 0;
+    font-size: 15px;
+    opacity: 0.94;
+  }
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 2px 8px rgba(15,23,42,0.05);
+  }
+  .nav-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 24px;
+  }
+  nav a {
+    text-decoration: none;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 8px;
+    transition: background 0.15s, color 0.15s;
+  }
+  nav a:hover {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  main {
+    max-width: 1280px;
+    margin: 24px auto 60px;
+    padding: 0 24px;
+  }
+  section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 26px 28px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.03);
+  }
+  h2 {
+    margin: 0 0 6px;
+    font-size: 21px;
+    color: #0f172a;
+    border-left: 5px solid var(--primary);
+    padding-left: 12px;
+  }
+  .section-desc {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  h3 {
+    margin: 22px 0 10px;
+    font-size: 16.5px;
+    color: #1e293b;
+  }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .stat-card {
+    background: var(--gray-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat-card .label {
+    font-size: 12.5px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .stat-card .val {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 4px 0 2px;
+  }
+  .stat-card .sub {
+    font-size: 12.5px;
+    color: #475569;
+  }
+  .tip-box {
+    background: var(--primary-soft);
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 13px 16px;
+    font-size: 14px;
+    margin: 14px 0;
+  }
+  .warn-box {
+    background: var(--amber-soft);
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    padding: 13px 16px;
+    font-size: 14px;
+    margin: 14px 0;
+  }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fcfdff;
+    padding: 16px;
+    margin: 12px 0 18px;
+  }
+  .diagram-wrap svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .filter-bar input {
+    padding: 7px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    min-width: 240px;
+  }
+  .filter-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .filter-btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    background: #fff;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .b-in { background: var(--primary-soft); color: var(--primary); }
+  .b-out { background: var(--green-soft); color: var(--green); }
+  .b-ana { background: var(--purple-soft); color: var(--purple); }
+  .b-exti { background: var(--amber-soft); color: var(--amber); }
+  .b-low { background: var(--red-soft); color: var(--red); }
+  .b-high { background: var(--green-soft); color: var(--green); }
+  .b-unused { background: var(--gray-soft); color: var(--muted); }
+  .glossary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+  }
+  .glossary-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: #f8fafc;
+  }
+  .glossary-item strong {
+    display: block;
+    color: var(--primary);
+    margin-bottom: 4px;
+    font-size: 14.5px;
+  }
+  .fnd-demo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .fnd-card {
+    background: #0f172a;
+    color: #ef4444;
+    border-radius: 10px;
+    padding: 12px 16px;
+    min-width: 170px;
+    text-align: center;
+  }
+  .fnd-digits {
+    font-family: Consolas, monospace;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-shadow: 0 0 8px rgba(239,68,68,0.6);
+  }
+  .fnd-caption {
+    color: #cbd5e1;
+    font-size: 12px;
+    margin-top: 4px;
+  }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 20px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="meta-bar">
+      <span class="meta-pill">작성일: 2026-12-21</span>
+      <span class="meta-pill">작성자: Antigravity</span>
+      <span class="meta-pill">대상 파일: MISOControl.hex (12,932 B)</span>
+      <span class="meta-pill">MCU: STM32F103xB (72 MHz, Cortex-M3)</span>
+    </div>
+    <h1>MISOControl 펌웨어 상세 동작 시각화 가이드</h1>
+    <p>제어 상태 머신 · GPIO 전체 핀 매핑 · 버튼 및 출력 상세 로직을 초보자도 쉽게 이해할 수 있도록 누락 없이 정리하였습니다.</p>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <a href="#overview">1. 한눈에 보기</a>
+    <a href="#fsm">2. 제어 상태 머신</a>
+    <a href="#gpio">3. GPIO 핀 매핑</a>
+    <a href="#buttons">4. 버튼 상세 로직</a>
+    <a href="#outputs">5. 출력·LED·화면 로직</a>
+    <a href="#settings">6. 설정값·온도 계산</a>
+    <a href="#glossary">7. 쉬운 용어 사전</a>
+  </div>
+</nav>
+
+<main>
+  <!-- 1. 한눈에 보기 -->
+  <section id="overview">
+    <h2>1. 한눈에 보는 MISOControl 동작 구조</h2>
+    <p class="section-desc">이 펌웨어는 온수와 원액(미소/국물)을 정해진 시간만큼 자동 추출하고, 물탱크의 수위와 온도를 자동으로 유지하는 <strong>자동 온수·추출 제어기</strong>입니다.</p>
+    <div class="tip-box">
+      <strong>초보자용 3줄 요약:</strong><br>
+      ① <strong>항상 뒤에서 자동으로 하는 일:</strong> 물이 부족하면 급수 밸브(최대 20초)를 열어 채우고, 물이 충분할 때만 히터를 켜서 목표 온도(기본 92~95°C)를 유지합니다.<br>
+      ② <strong>버튼을 누르면 하는 일:</strong> 추출 버튼을 누르면 온수/믹서(출력 5)가 1초 먼저 켜진 뒤 원액 밸브(출력 2)가 함께 열려 정해진 시간만큼 추출하고 완료음(삑-삑-삑)을 울립니다.<br>
+      ③ <strong>설정을 바꾸면 하는 일:</strong> 설정 버튼을 2초 길게 누르면 앞면 숫자판(FND)에서 추출 시간(<code>b</code>, <code>n</code>)과 목표 온도(<code>h</code>)를 바꿀 수 있고, 전원을 꺼도 유지되도록 내부 메모리(<code>0x0800F000</code>)에 저장됩니다.
+    </div>
+
+    <div class="summary-grid">
+      <div class="stat-card">
+        <div class="label">두뇌 (MCU & 시간 기준)</div>
+        <div class="val">STM32F103xB · 72 MHz</div>
+        <div class="sub">TIM4 타이머가 0.001초(1 ms)마다 시간 눈금 생성</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">입력 장치 (버튼 + 센서)</div>
+        <div class="val">버튼 5개 + 센서 4종</div>
+        <div class="sub">버튼 5개(확장칩 74HC165), 수위 센서 2개, NTC 온도 센서 1개, 예비 펄스 1개</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">출력 장치 (부하 + 표시)</div>
+        <div class="val">부하 8채널 + FND/LED</div>
+        <div class="sub">부저, 히터, 추출 2개, 급수 1개, 예비 3개 + 숫자 3자리·상태등 4개(확장칩 74HC595)</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">제어 상태 머신</div>
+        <div class="val">총 4개 독립 루프</div>
+        <div class="sub">메인 추출/세척, 설정 메뉴, 부저 알림음, 출력 타이머/화면 갱신</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 제어 상태 머신 -->
+  <section id="fsm">
+    <h2>2. 제어 상태 머신 (Control State Machines)</h2>
+    <p class="section-desc">펌웨어는 4개의 독립된 상태 머신(단계표)이 1 ms(0.001초)마다 번갈아 실행되면서 모든 동작을 동시에 처리합니다.</p>
+
+    <h3>2.1. 메인 추출 · 세척 상태 머신 및 상시 배경 제어 (<code>0x0800116C</code>)</h3>
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1120 470" width="1120" height="470" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+          </marker>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+          </marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+          </marker>
+        </defs>
+
+        <!-- Background Always-On Monitor Box -->
+        <rect x="15" y="12" width="1090" height="106" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="2" stroke-dasharray="6,4"/>
+        <text x="32" y="36" font-size="14" font-weight="700" fill="#065f46">항상 뒤에서 자동 실행되는 배경 감시 (매 1 ms 실행)</text>
+        <rect x="32" y="48" width="335" height="56" rx="8" fill="#ffffff" stroke="#34d399"/>
+        <text x="44" y="70" font-size="13" font-weight="700" fill="#065f46">① 자동 급수 제어 (IN[6] PA1 → OUT[6] PB6)</text>
+        <text x="44" y="90" font-size="12" fill="#334155">물 부족(0) → 급수 ON (최대 20초 보호) / 만수(1) → 즉시 OFF</text>
+
+        <rect x="385" y="48" width="360" height="56" rx="8" fill="#ffffff" stroke="#34d399"/>
+        <text x="397" y="70" font-size="13" font-weight="700" fill="#065f46">② 히터 온도 제어 (IN[5] PB8 + NTC → OUT[1] PC14)</text>
+        <text x="397" y="90" font-size="12" fill="#334155">수위 정상(1) &amp; 온도 &lt; 92°C → ON / 온도 ≥ 95°C 또는 공수 → OFF</text>
+
+        <rect x="763" y="48" width="325" height="56" rx="8" fill="#ffffff" stroke="#34d399"/>
+        <text x="775" y="70" font-size="13" font-weight="700" fill="#065f46">③ 상태등(LED) 자동 갱신</text>
+        <text x="775" y="90" font-size="12" fill="#334155">물 부족(IN[5]=0)→LED2 점등 / 수위정상+온도≥75°C→LED3 점등</text>
+
+        <!-- IDLE node -->
+        <rect x="20" y="245" width="155" height="86" rx="12" fill="#f1f5f9" stroke="#334155" stroke-width="2.5"/>
+        <text x="97" y="274" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">대기 (IDLE)</text>
+        <text x="97" y="294" text-anchor="middle" font-size="12.5" fill="#475569">State = 0</text>
+        <text x="97" y="314" text-anchor="middle" font-size="11.5" fill="#64748b">추출 / 세척 명령 대기</text>
+
+        <!-- Normal Dispense Path (Top) -->
+        <rect x="250" y="150" width="175" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <text x="337" y="174" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4ed8">추출 시작 (State 10)</text>
+        <text x="337" y="193" text-anchor="middle" font-size="12" fill="#334155">OUT[5](온수/믹서) ON</text>
+        <text x="337" y="210" text-anchor="middle" font-size="12" fill="#334155">선행 대기 1초(1000 ms)</text>
+
+        <rect x="465" y="150" width="195" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <text x="562" y="174" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4ed8">선행 대기 (State 12)</text>
+        <text x="562" y="193" text-anchor="middle" font-size="12" fill="#334155">1초 경과 시 동시 시작:</text>
+        <text x="562" y="210" text-anchor="middle" font-size="11.5" fill="#1e40af">OUT[2]=b×0.1초 / OUT[5]=n×0.1-1초</text>
+
+        <rect x="700" y="150" width="175" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <text x="787" y="174" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4ed8">추출 진행 (State 20)</text>
+        <text x="787" y="193" text-anchor="middle" font-size="12" fill="#334155">OUT[2] 및 OUT[5]</text>
+        <text x="787" y="210" text-anchor="middle" font-size="12" fill="#334155">모두 자동 종료될 때 대기</text>
+
+        <rect x="915" y="150" width="180" height="74" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+        <text x="1005" y="174" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">추출 완료 (State 30)</text>
+        <text x="1005" y="193" text-anchor="middle" font-size="12" fill="#334155">OUT[2]·OUT[5] 안전 OFF</text>
+        <text x="1005" y="210" text-anchor="middle" font-size="12" fill="#1d4ed8">부저 3회(300ms×3) → 0</text>
+
+        <!-- Cleaning Path (Bottom) -->
+        <rect x="250" y="340" width="175" height="74" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+        <text x="337" y="364" text-anchor="middle" font-size="14" font-weight="700" fill="#b45309">세척 시작 (State 100)</text>
+        <text x="337" y="383" text-anchor="middle" font-size="12" fill="#334155">화면 "CL " 표시</text>
+        <text x="337" y="400" text-anchor="middle" font-size="12" fill="#334155">OUT[5] ON + 1초 대기</text>
+
+        <rect x="465" y="340" width="195" height="74" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+        <text x="562" y="364" text-anchor="middle" font-size="14" font-weight="700" fill="#b45309">세척 선행 (State 112)</text>
+        <text x="562" y="383" text-anchor="middle" font-size="12" fill="#334155">1초 경과 시 세척 실행:</text>
+        <text x="562" y="400" text-anchor="middle" font-size="11.5" fill="#92400e">OUT[2]=5.0초 / OUT[5]=6.0초</text>
+
+        <rect x="700" y="340" width="175" height="74" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+        <text x="787" y="364" text-anchor="middle" font-size="14" font-weight="700" fill="#b45309">세척 진행 (State 120)</text>
+        <text x="787" y="383" text-anchor="middle" font-size="12" fill="#334155">OUT[2] 및 OUT[5]</text>
+        <text x="787" y="400" text-anchor="middle" font-size="12" fill="#334155">모두 자동 종료될 때 대기</text>
+
+        <rect x="915" y="340" width="180" height="74" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+        <text x="1005" y="364" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">세척 완료 (State 130)</text>
+        <text x="1005" y="383" text-anchor="middle" font-size="12" fill="#334155">OUT[2]·OUT[5] OFF, 온도복귀</text>
+        <text x="1005" y="400" text-anchor="middle" font-size="12" fill="#b45309">부저 3회(300ms×3) → 0</text>
+
+        <!-- Arrows -->
+        <path d="M 175 265 L 210 265 L 210 187 L 246 187" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <text x="128" y="218" font-size="11.5" font-weight="700" fill="#1d4ed8">추출버튼(IN4)</text>
+        <text x="128" y="233" font-size="11" fill="#1d4ed8">&amp; 온도≥최소온도</text>
+
+        <path d="M 425 187 L 461 187" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <path d="M 660 187 L 696 187" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <path d="M 875 187 L 911 187" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <path d="M 1005 224 L 1005 278 L 179 278" fill="none" stroke="#475569" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arr)"/>
+        <text x="580" y="272" text-anchor="middle" font-size="11.5" fill="#475569">완료 후 대기(State 0)로 복귀</text>
+
+        <path d="M 175 310 L 210 310 L 210 377 L 246 377" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#arr-amber)"/>
+        <text x="115" y="364" font-size="11.5" font-weight="700" fill="#b45309">DOWN(IN0) 2초</text>
+        <text x="115" y="379" font-size="11" fill="#b45309">+ UP(IN1) 동시</text>
+
+        <path d="M 425 377 L 461 377" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#arr-amber)"/>
+        <path d="M 660 377 L 696 377" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#arr-amber)"/>
+        <path d="M 875 377 L 911 377" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#arr-amber)"/>
+        <path d="M 1005 414 L 1005 446 L 97 446 L 97 335" fill="none" stroke="#475569" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arr)"/>
+        <text x="580" y="440" text-anchor="middle" font-size="11.5" fill="#475569">세척 완료 후 대기(State 0)로 복귀</text>
+      </svg>
+    </div>
+
+    <h3>2.2. 설정 메뉴 상태 머신 (<code>0x08000F30</code>) 및 부저 패턴 상태 머신 (<code>0x08001418</code>)</h3>
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1120 260" width="1120" height="260" xmlns="http://www.w3.org/2000/svg">
+        <!-- Menu FSM -->
+        <rect x="10" y="10" width="660" height="240" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+        <text x="26" y="34" font-size="14" font-weight="700" fill="#0f172a">설정 메뉴 상태 머신 (변수: 0x2000019C)</text>
+
+        <rect x="26" y="75" width="125" height="82" rx="10" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+        <text x="88" y="103" text-anchor="middle" font-size="13.5" font-weight="700">운전 화면</text>
+        <text x="88" y="122" text-anchor="middle" font-size="12" fill="#475569">Menu = 0</text>
+        <text x="88" y="142" text-anchor="middle" font-size="11" fill="#64748b">현재 온도(°C) 표시</text>
+
+        <rect x="210" y="55" width="130" height="72" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <text x="275" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Menu 1 (b)</text>
+        <text x="275" y="96" text-anchor="middle" font-size="11.5">추출 1 시간 (0.1초)</text>
+        <text x="275" y="114" text-anchor="middle" font-size="11" fill="#2563eb">표시 예: b8.0</text>
+
+        <rect x="370" y="55" width="130" height="72" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <text x="435" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Menu 2 (n)</text>
+        <text x="435" y="96" text-anchor="middle" font-size="11.5">추출 2 시간 (0.1초)</text>
+        <text x="435" y="114" text-anchor="middle" font-size="11" fill="#2563eb">표시 예: n9.0</text>
+
+        <rect x="528" y="55" width="126" height="72" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <text x="591" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Menu 3 (h)</text>
+        <text x="591" y="96" text-anchor="middle" font-size="11.5">히터 목표 온도</text>
+        <text x="591" y="114" text-anchor="middle" font-size="11" fill="#2563eb">표시 예: h95</text>
+
+        <path d="M 151 96 L 206 96" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <text x="178" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8">SET 2초</text>
+
+        <path d="M 340 91 L 366 91" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <path d="M 500 91 L 524 91" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <path d="M 591 127 L 591 154 L 275 154 L 275 131" fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+        <text x="435" y="148" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">SET 짧게 누름: Flash 저장 후 다음 항목 순환 (1→2→3→1)</text>
+
+        <path d="M 435 168 L 435 208 L 88 208 L 88 161" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arr)"/>
+        <text x="330" y="201" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">어느 메뉴에서나 SET(IN2) 2초 길게 누름 → 설정 종료 &amp; 온도 표시 복귀</text>
+        <text x="435" y="232" text-anchor="middle" font-size="11" fill="#475569">※ 각 메뉴에서 UP(IN1) 증가 / DOWN(IN0) 감소 (클릭마다 50ms 부저)</text>
+
+        <!-- Buzzer FSM -->
+        <rect x="688" y="10" width="422" height="240" rx="12" fill="#faf5ff" stroke="#d8b4fe"/>
+        <text x="704" y="34" font-size="14" font-weight="700" fill="#581c87">부저 알림음 상태 머신 (변수: 0x200001A0)</text>
+
+        <rect x="706" y="54" width="386" height="36" rx="7" fill="#ffffff" stroke="#c084fc"/>
+        <text x="718" y="77" font-size="12.5" fill="#1e293b"><tspan font-weight="700" fill="#7c3aed">State 10 → 12 → 0:</tspan> 150 ms 단음 1회 (추출 시작음)</text>
+
+        <rect x="706" y="98" width="386" height="36" rx="7" fill="#ffffff" stroke="#c084fc"/>
+        <text x="718" y="121" font-size="12.5" fill="#1e293b"><tspan font-weight="700" fill="#7c3aed">State 20 → 22 → 0:</tspan> 300 ms 중음 1회 (코드 내장 · 예비)</text>
+
+        <rect x="706" y="142" width="386" height="36" rx="7" fill="#ffffff" stroke="#c084fc"/>
+        <text x="718" y="165" font-size="12.5" fill="#1e293b"><tspan font-weight="700" fill="#7c3aed">State 30 → 32 ↔ 34 → 0:</tspan> 300 ms ON/OFF × 3회 (완료음)</text>
+
+        <rect x="706" y="186" width="386" height="36" rx="7" fill="#ffffff" stroke="#c084fc"/>
+        <text x="718" y="209" font-size="12.5" fill="#1e293b"><tspan font-weight="700" fill="#7c3aed">State 40 → 42 ↔ 44 → 0:</tspan> 500 ms ON/OFF × 10회 (경고 · 예비)</text>
+      </svg>
+    </div>
+
+    <h3>2.3. 전체 상태 머신 상세 전이표 (예비·숨김 상태 포함 누락 없음)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>상태 머신</th>
+            <th>상태 값 (10진 / 16진)</th>
+            <th>상태 이름</th>
+            <th>진입 조건</th>
+            <th>수행 동작</th>
+            <th>다음 상태</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>메인 제어</strong><br><code>0x200001AE</code></td>
+            <td><code>0</code> (<code>0x00</code>)</td>
+            <td>대기 (IDLE)</td>
+            <td>전원 켜짐, 추출/세척 완료 후</td>
+            <td>추출 버튼(<code>IN[4]</code>) 감시. (배경에서 급수·히터·LED는 상시 동작)</td>
+            <td><code>10</code> (추출) 또는 <code>100</code> (세척)</td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>10</code> (<code>0x0A</code>)</td>
+            <td>정상 추출 시작</td>
+            <td><code>State=0</code> &amp; <code>IN[4]</code> 클릭 &amp; <code>현재온도 ≥ Param5</code></td>
+            <td><code>OUT[5]</code>(온수/믹서) ON, 내부 타이머 <code>1,000 ms</code> 설정 (진입 시 부저 <code>State=10</code> 동시 실행)</td>
+            <td><code>12</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>12</code> (<code>0x0C</code>)</td>
+            <td>온수 선행 가동 대기</td>
+            <td><code>State=10</code> 직후</td>
+            <td>1초 경과 대기. 만료 시 <code>OUT[2]</code>를 <code>Param1×100 ms</code> ON, <code>OUT[5]</code>를 <code>(Param2×100 - 1000) ms</code> ON</td>
+            <td><code>20</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>16</code> (<code>0x10</code>)</td>
+            <td><span class="badge b-unused">미도달·예비</span> OUT[2] 종료 대기</td>
+            <td>현재 코드에서 전이 없음 (점프 테이블 잔존)</td>
+            <td><code>OUT[2]</code> 동작 상태가 0이 될 때까지 대기</td>
+            <td><code>20</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>20</code> (<code>0x14</code>)</td>
+            <td>추출 종료 대기</td>
+            <td><code>State=12</code> 타이머 만료 후</td>
+            <td><code>OUT[2]</code>와 <code>OUT[5]</code>의 타이머가 모두 0이 되어 꺼질 때까지 대기</td>
+            <td><code>30</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>30</code> (<code>0x1E</code>)</td>
+            <td>정상 추출 완료</td>
+            <td><code>OUT[2] == 0</code> &amp; <code>OUT[5] == 0</code></td>
+            <td><code>OUT[5]</code>·<code>OUT[2]</code> 안전 OFF 재확인, 부저 상태 머신 <code>30</code>(완료음 3회) 실행</td>
+            <td><code>0</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>100</code> (<code>0x64</code>)</td>
+            <td>세척(CL) 시작</td>
+            <td><code>Menu=0</code> &amp; <code>IN[0]</code> 2초 길게 + <code>IN[1]</code> 눌림</td>
+            <td>FND에 <code>CL </code> 표시, <code>isCleaning=1</code>, <code>OUT[5]</code> ON, 내부 타이머 <code>1,000 ms</code> 설정</td>
+            <td><code>112</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>112</code> (<code>0x70</code>)</td>
+            <td>세척 선행 대기</td>
+            <td><code>State=100</code> 직후</td>
+            <td>1초 경과 대기. 만료 시 <code>OUT[2]</code>를 <code>5,000 ms</code>(5초) ON, <code>OUT[5]</code>를 <code>6,000 ms</code>(6초) ON</td>
+            <td><code>120</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>120</code> (<code>0x78</code>)</td>
+            <td>세척 종료 대기</td>
+            <td><code>State=112</code> 타이머 만료 후</td>
+            <td><code>OUT[2]</code>(5초)와 <code>OUT[5]</code>(6초)가 모두 꺼질 때까지 대기 (총 7초 세척)</td>
+            <td><code>130</code></td>
+          </tr>
+          <tr>
+            <td><strong>메인 제어</strong></td>
+            <td><code>130</code> (<code>0x82</code>)</td>
+            <td>세척 완료</td>
+            <td><code>OUT[2] == 0</code> &amp; <code>OUT[5] == 0</code></td>
+            <td><code>OUT[5]</code>·<code>OUT[2]</code> 안전 OFF, <code>isCleaning=0</code>(온도 표시 복귀), 부저 <code>30</code>(완료음 3회) 실행</td>
+            <td><code>0</code></td>
+          </tr>
+          <tr>
+            <td><strong>설정 메뉴</strong><br><code>0x2000019C</code></td>
+            <td><code>0</code></td>
+            <td>일반 운전 화면</td>
+            <td>부팅 시 또는 설정 중 <code>IN[2]</code> 2초 길게 누름</td>
+            <td>1초마다 측정한 현재 온도 표시. <code>IN[2]</code> 2초 길게 → <code>Menu 1</code>, <code>IN[0]</code> 2초+<code>IN[1]</code> → 세척</td>
+            <td><code>1</code></td>
+          </tr>
+          <tr>
+            <td><strong>설정 메뉴</strong></td>
+            <td><code>1</code> ~ <code>3</code></td>
+            <td>파라미터 편집 (<code>b</code>, <code>n</code>, <code>h</code>)</td>
+            <td><code>Menu 0</code>에서 <code>IN[2]</code> 2초 길게 누름</td>
+            <td><code>IN[1]</code> 증가 / <code>IN[0]</code> 감소 / <code>IN[2]</code> 짧게 누르면 Flash 저장 후 <code>1→2→3→1</code> 순환</td>
+            <td><code>1→2→3→1</code> 또는 <code>0</code></td>
+          </tr>
+          <tr>
+            <td><strong>설정 메뉴</strong></td>
+            <td><code>4</code> ~ <code>6</code></td>
+            <td><span class="badge b-unused">비활성·예비</span> 숨김 메뉴 코드</td>
+            <td>현재 메뉴 순환(1~3)에서 차단되어 미도달</td>
+            <td>UP/DOWN 점프 테이블 내 <code>Menu 4</code>(하한50~<code>Param3-3</code>), <code>Menu 5</code>(하한40~<code>Param4</code>), <code>Menu 6</code>(0/1 토글) 코드 존재</td>
+            <td>미사용</td>
+          </tr>
+          <tr>
+            <td><strong>부저 패턴</strong><br><code>0x200001A2</code></td>
+            <td><code>10→12→0</code></td>
+            <td>추출 시작 단음</td>
+            <td>추출 시작(<code>Main State=10</code> 진입 시)</td>
+            <td><code>OUT[0]</code>(부저) <code>150 ms</code> 동안 1회 울림</td>
+            <td><code>0</code></td>
+          </tr>
+          <tr>
+            <td><strong>부저 패턴</strong></td>
+            <td><code>20→22→0</code></td>
+            <td><span class="badge b-unused">예비</span> 300ms 단음</td>
+            <td>현재 호출처 없음</td>
+            <td><code>OUT[0]</code>(부저) <code>300 ms</code> 동안 1회 울림</td>
+            <td><code>0</code></td>
+          </tr>
+          <tr>
+            <td><strong>부저 패턴</strong></td>
+            <td><code>30→32↔34→0</code></td>
+            <td>완료 알림음 (3회)</td>
+            <td>추출 완료(<code>30</code>) 또는 세척 완료(<code>130</code>)</td>
+            <td><code>300 ms ON / 300 ms OFF</code>를 3회 반복 (카운터 <code>&gt; 2</code> 시 종료)</td>
+            <td><code>0</code></td>
+          </tr>
+          <tr>
+            <td><strong>부저 패턴</strong></td>
+            <td><code>40→42↔44→0</code></td>
+            <td><span class="badge b-unused">예비</span> 경고 알람 (10회)</td>
+            <td>현재 호출처 없음</td>
+            <td><code>500 ms ON / 500 ms OFF</code>를 10회 반복 (카운터 <code>&gt; 9</code> 시 종료)</td>
+            <td><code>0</code></td>
+          </tr>
+          <tr>
+            <td><strong>출력/화면 갱신</strong><br><code>0x08000E70</code></td>
+            <td>상시 (<code>500 ms</code> 주기)</td>
+            <td>하트비트 &amp; 출력 타이머</td>
+            <td>매 1 ms마다 호출</td>
+            <td>① <code>OUT[0]</code>~<code>OUT[6]</code> 남은 시간 차감 후 0이면 자동 OFF<br>② 500 ms마다 <code>PB15</code> 반전 및 급수 중 FND 3번째 자리 6-세그 회전 애니메이션</td>
+            <td>상시 반복</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 3. GPIO 핀 매핑 -->
+  <section id="gpio">
+    <h2>3. GPIO 전체 핀 매핑 및 하드웨어 연결도</h2>
+    <p class="section-desc">STM32F103xB의 <code>GPIOA</code>, <code>GPIOB</code>, <code>GPIOC</code>에 할당된 모든 핀(총 20개)과 시프트 레지스터(74HC165 / 74HC595) 확장 채널을 빠짐없이 정리하였습니다.</p>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1120 340" width="1120" height="340" xmlns="http://www.w3.org/2000/svg">
+        <!-- Left Inputs -->
+        <rect x="15" y="18" width="315" height="92" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+        <text x="30" y="40" font-size="13.5" font-weight="700" fill="#1d4ed8">입력 확장칩 74HC165 (버튼 5개)</text>
+        <text x="30" y="60" font-size="12" fill="#334155">PA4(CLK) · PA5(LOAD) · PA6(DATA 입력)</text>
+        <text x="30" y="80" font-size="11.5" fill="#1e40af">Bit0: DOWN | Bit1: UP | Bit2: SET | Bit3: 예비 | Bit4: 추출</text>
+        <text x="30" y="98" font-size="11" fill="#64748b">눌림=LOW(Active-LOW), 디바운스 50ms, 길게누름 2초</text>
+
+        <rect x="15" y="124" width="315" height="96" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.8"/>
+        <text x="30" y="146" font-size="13.5" font-weight="700" fill="#6d28d9">직접 연결 센서 입력 (4핀)</text>
+        <text x="30" y="166" font-size="12" fill="#334155">• PA0 (ADC1_IN0): NTC 온도 센서 (10kΩ, B=3950)</text>
+        <text x="30" y="184" font-size="12" fill="#334155">• PB8 (IN[5]): 저수위/히터 안전 수위 센서 (Pull-Up)</text>
+        <text x="30" y="202" font-size="12" fill="#334155">• PA1 (IN[6]): 상한/자동급수 수위 센서</text>
+
+        <rect x="15" y="234" width="315" height="86" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8"/>
+        <text x="30" y="256" font-size="13.5" font-weight="700" fill="#b45309">인터럽트 / 예비 입력 (2핀)</text>
+        <text x="30" y="276" font-size="12" fill="#334155">• PA12 (EXTI12 하강에지): 외부 펄스 카운터 (예비)</text>
+        <text x="30" y="296" font-size="12" fill="#334155">• PC13 (Pull-Up 입력): 초기화만 된 예비 입력</text>
+
+        <!-- Center MCU -->
+        <rect x="415" y="50" width="265" height="240" rx="16" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
+        <text x="547" y="95" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">STM32F103xB</text>
+        <text x="547" y="118" text-anchor="middle" font-size="12.5" fill="#93c5fd">ARM Cortex-M3 · 72 MHz</text>
+        <line x1="440" y1="135" x2="655" y2="135" stroke="#475569"/>
+        <text x="547" y="160" text-anchor="middle" font-size="12" fill="#e2e8f0">Flash: 12.6 KB 사용</text>
+        <text x="547" y="180" text-anchor="middle" font-size="12" fill="#e2e8f0">설정 페이지: 0x0800F000</text>
+        <text x="547" y="200" text-anchor="middle" font-size="12" fill="#e2e8f0">SRAM: 912 B / 20 KB</text>
+        <text x="547" y="225" text-anchor="middle" font-size="11.5" fill="#86efac">SWD 디버그 전용 (JTAG OFF)</text>
+        <text x="547" y="245" text-anchor="middle" font-size="11" fill="#cbd5e1">→ PA15, PB3, PB4 GPIO 확보</text>
+        <text x="547" y="270" text-anchor="middle" font-size="11.5" fill="#fde047">TIM4 (1 kHz) · ADC1 · EXTI12</text>
+
+        <!-- Right Outputs -->
+        <rect x="765" y="18" width="340" height="122" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+        <text x="780" y="40" font-size="13.5" font-weight="700" fill="#065f46">핵심 부하 제어 출력 (5핀 + 예비 3핀)</text>
+        <text x="780" y="60" font-size="12" fill="#334155">• PA8 (OUT[0]): 부저 (Buzzer, HIGH=ON)</text>
+        <text x="780" y="78" font-size="12" fill="#dc2626" font-weight="700">• PC14 (OUT[1]): 히터 (★LOW=ON, Active-LOW)</text>
+        <text x="780" y="96" font-size="12" fill="#334155">• PA15 (OUT[2]): 추출 1 밸브/펌프 (b 시간)</text>
+        <text x="780" y="114" font-size="12" fill="#334155">• PB4 (OUT[5]): 추출 2 온수/믹서 (n 시간)</text>
+        <text x="780" y="132" font-size="12" fill="#334155">• PB6 (OUT[6]): 자동 급수 밸브 | 예비: PB7, PB5, PB3</text>
+
+        <rect x="765" y="154" width="340" height="100" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="1.8"/>
+        <text x="780" y="176" font-size="13.5" font-weight="700" fill="#991b1b">출력 확장칩 74HC595 × 4개 (32비트 직렬)</text>
+        <text x="780" y="196" font-size="12" fill="#334155">PA7(SHCP 클록) · PB0(STCP 래치) · PB1(DS 반전 데이터)</text>
+        <text x="780" y="216" font-size="11.5" fill="#7f1d1d">Byte0~2: 3자리 숫자판(FND) (오른쪽→가운데→왼쪽)</text>
+        <text x="780" y="236" font-size="11.5" fill="#7f1d1d">Byte3: LED0(전원) · LED1(가열) · LED2(저수위) · LED3(준비)</text>
+
+        <rect x="765" y="268" width="340" height="52" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>
+        <text x="780" y="290" font-size="13" font-weight="700" fill="#334155">시스템 동작 LED (Heartbeat)</text>
+        <text x="780" y="308" font-size="12" fill="#475569">• PB15: 0.5초마다 깜빡임 (정상 작동 표시)</text>
+
+        <!-- Connectors -->
+        <path d="M 330 64 L 411 115" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#arr-blue)"/>
+        <path d="M 330 172 L 411 172" fill="none" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M 330 277 L 411 235" fill="none" stroke="#f59e0b" stroke-width="2" marker-end="url(#arr-amber)"/>
+
+        <path d="M 680 115 L 761 78" fill="none" stroke="#10b981" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M 680 185 L 761 204" fill="none" stroke="#ef4444" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M 680 250 L 761 292" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+      </svg>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="gpioSearch" placeholder="핀 이름(PA8, PB6), 기능(히터, 급수) 검색..." oninput="filterGpio()">
+      <button class="filter-btn active" onclick="setGpioFilter('all', this)">전체 (20핀)</button>
+      <button class="filter-btn" onclick="setGpioFilter('in', this)">입력/센서</button>
+      <button class="filter-btn" onclick="setGpioFilter('out', this)">부하 출력</button>
+      <button class="filter-btn" onclick="setGpioFilter('shift', this)">확장칩(74HC)</button>
+      <button class="filter-btn" onclick="setGpioFilter('unused', this)">예비/미사용</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="gpioTable">
+        <thead>
+          <tr>
+            <th>핀 (포트)</th>
+            <th>구분</th>
+            <th>핀 모드 / 내부 저항</th>
+            <th>활성 극성</th>
+            <th>내부 채널명</th>
+            <th>역할 및 초보자 설명</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-cat="in">
+            <td><strong>PA0</strong></td>
+            <td><span class="badge b-ana">아날로그 입력</span></td>
+            <td>Analog (<code>ADC1_IN0</code>)</td>
+            <td>전압 (0~3.3V)</td>
+            <td><code>ADC1 Ch0</code></td>
+            <td><strong>NTC 온도 센서:</strong> 10 kΩ 분압 전압을 읽어 물 온도를 계산합니다 (1초마다 16회 평균).</td>
+          </tr>
+          <tr data-cat="in">
+            <td><strong>PA1</strong></td>
+            <td><span class="badge b-in">디지털 입력</span></td>
+            <td>Input / No-Pull</td>
+            <td><span class="badge b-high">HIGH = 만수</span></td>
+            <td><code>IN[6]</code></td>
+            <td><strong>상한(급수) 수위 센서:</strong> 0(물 부족)이면 자동 급수 밸브(PB6)를 열고, 1(만수)이면 즉시 닫습니다 (1초 디바운스).</td>
+          </tr>
+          <tr data-cat="shift">
+            <td><strong>PA4</strong></td>
+            <td><span class="badge b-out">출력 (확장칩)</span></td>
+            <td>Output PP / Medium</td>
+            <td>상승 펄스</td>
+            <td><code>74HC165 CLK</code></td>
+            <td><strong>버튼 입력칩 클록:</strong> 74HC165에서 버튼 8비트 상태를 한 비트씩 밀어낼 때 보내는 박자 신호입니다.</td>
+          </tr>
+          <tr data-cat="shift">
+            <td><strong>PA5</strong></td>
+            <td><span class="badge b-out">출력 (확장칩)</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-low">LOW = 래치</span></td>
+            <td><code>74HC165 SH/LD</code></td>
+            <td><strong>버튼 입력칩 래치:</strong> 잠깐 LOW로 내렸다가 HIGH로 올려 버튼들의 순간 상태를 캡처합니다 (기본 HIGH).</td>
+          </tr>
+          <tr data-cat="shift">
+            <td><strong>PA6</strong></td>
+            <td><span class="badge b-in">입력 (확장칩)</span></td>
+            <td>Input / No-Pull</td>
+            <td><span class="badge b-low">LOW = 버튼 눌림</span></td>
+            <td><code>74HC165 QH</code></td>
+            <td><strong>버튼 입력칩 데이터:</strong> 74HC165에서 들어오는 8비트 직렬 신호 (하위 5비트 = 버튼 <code>IN[0]</code>~<code>IN[4]</code>).</td>
+          </tr>
+          <tr data-cat="shift">
+            <td><strong>PA7</strong></td>
+            <td><span class="badge b-out">출력 (확장칩)</span></td>
+            <td>Output PP / Medium</td>
+            <td>상승 펄스</td>
+            <td><code>74HC595 SHCP</code></td>
+            <td><strong>화면/LED 출력칩 클록:</strong> FND 숫자 3자리 + 상태 LED 4개(총 32비트)를 밀어 넣는 클록 신호입니다.</td>
+          </tr>
+          <tr data-cat="out">
+            <td><strong>PA8</strong></td>
+            <td><span class="badge b-out">부하 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-high">HIGH = 울림</span></td>
+            <td><code>OUT[0]</code></td>
+            <td><strong>부저(Buzzer):</strong> 버튼 클릭음(50ms), 추출 시작음(150ms), 완료음(300ms×3회)을 울립니다.</td>
+          </tr>
+          <tr data-cat="in unused">
+            <td><strong>PA12</strong></td>
+            <td><span class="badge b-exti">외부 인터럽트</span></td>
+            <td>EXTI Falling / No-Pull</td>
+            <td>하강 에지</td>
+            <td><code>EXTI12</code></td>
+            <td><strong>예비 펄스 입력 (유량/회전 센서용):</strong> 신호가 떨어질 때마다 <code>0x200000A6</code> 카운터가 1씩 증가하지만, 현재 메인 로직에서는 미사용입니다.</td>
+          </tr>
+          <tr data-cat="out">
+            <td><strong>PA15</strong></td>
+            <td><span class="badge b-out">부하 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-high">HIGH = ON</span></td>
+            <td><code>OUT[2]</code></td>
+            <td><strong>추출 1 밸브/펌프 (미소/원액):</strong> 정상 추출 시 <code>b</code> 설정 시간(기본 8.0초), 세척 시 5.0초 동안 켜집니다 (JTAG 해제 후 사용).</td>
+          </tr>
+          <tr data-cat="shift">
+            <td><strong>PB0</strong></td>
+            <td><span class="badge b-out">출력 (확장칩)</span></td>
+            <td>Output PP / Medium</td>
+            <td>상승 펄스</td>
+            <td><code>74HC595 STCP</code></td>
+            <td><strong>화면/LED 출력칩 래치:</strong> 32비트 전송을 마친 뒤 한 번에 FND와 LED 화면을 갱신(반영)하는 신호입니다.</td>
+          </tr>
+          <tr data-cat="shift">
+            <td><strong>PB1</strong></td>
+            <td><span class="badge b-out">출력 (확장칩)</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-low">반전(LOW=점등)</span></td>
+            <td><code>74HC595 DS</code></td>
+            <td><strong>화면/LED 출력칩 데이터:</strong> 1비트를 보낼 때 반전하여 출력합니다 (데이터 비트 1 → <code>PB1=LOW</code>, Common Anode FND 구동).</td>
+          </tr>
+          <tr data-cat="out unused">
+            <td><strong>PB3</strong></td>
+            <td><span class="badge b-unused">예비 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-high">HIGH = ON</span></td>
+            <td><code>OUT[7]</code></td>
+            <td><strong>예비 출력 7:</strong> 출력 테이블에 등록되어 있으나 현재 코드에서는 호출되지 않습니다 (JTAG 해제 후 확보).</td>
+          </tr>
+          <tr data-cat="out">
+            <td><strong>PB4</strong></td>
+            <td><span class="badge b-out">부하 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-high">HIGH = ON</span></td>
+            <td><code>OUT[5]</code></td>
+            <td><strong>추출 2 밸브/믹서 (온수):</strong> 추출 시작 시 1초 먼저 켜진 뒤 총 <code>n</code> 설정 시간(기본 9.0초)까지 가동됩니다. 세척 시 총 7.0초 가동.</td>
+          </tr>
+          <tr data-cat="out unused">
+            <td><strong>PB5</strong></td>
+            <td><span class="badge b-unused">예비 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-high">HIGH = ON</span></td>
+            <td><code>OUT[4]</code></td>
+            <td><strong>예비 출력 4:</strong> 출력 테이블에 등록되어 있으나 현재 코드에서는 미사용입니다.</td>
+          </tr>
+          <tr data-cat="out">
+            <td><strong>PB6</strong></td>
+            <td><span class="badge b-out">부하 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-high">HIGH = ON</span></td>
+            <td><code>OUT[6]</code></td>
+            <td><strong>자동 급수 밸브/펌프:</strong> <code>PA1</code>이 저수위(0)일 때 켜져 최대 20초간 급수하며, 만수(1) 시 즉시 꺼집니다 (동작 중 FND 회전 표시).</td>
+          </tr>
+          <tr data-cat="out unused">
+            <td><strong>PB7</strong></td>
+            <td><span class="badge b-unused">예비 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-high">HIGH = ON</span></td>
+            <td><code>OUT[3]</code></td>
+            <td><strong>예비 출력 3:</strong> 출력 테이블에 등록되어 있으나 현재 코드에서는 미사용입니다.</td>
+          </tr>
+          <tr data-cat="in">
+            <td><strong>PB8</strong></td>
+            <td><span class="badge b-in">디지털 입력</span></td>
+            <td>Input / Pull-Up</td>
+            <td><span class="badge b-high">HIGH = 수위 정상</span></td>
+            <td><code>IN[5]</code></td>
+            <td><strong>저수위 안전 센서 (히터 보호):</strong> 1(물 있음)일 때만 히터 가동 및 출수 준비를 허용합니다. 0(물 없음)이면 히터를 즉시 끄고 저수위 경고등(LED2)을 켭니다 (1초 디바운스).</td>
+          </tr>
+          <tr data-cat="out">
+            <td><strong>PB15</strong></td>
+            <td><span class="badge b-out">상태 LED</span></td>
+            <td>Output PP / Medium</td>
+            <td>토글 (1 Hz)</td>
+            <td><code>Heartbeat LED</code></td>
+            <td><strong>시스템 생존 표시등:</strong> 0.5초마다 켜졌다 꺼졌다를 반복하여 MCU가 멈추지 않고 정상 동작 중임을 알려줍니다.</td>
+          </tr>
+          <tr data-cat="in unused">
+            <td><strong>PC13</strong></td>
+            <td><span class="badge b-unused">예비 입력</span></td>
+            <td>Input / Pull-Up</td>
+            <td>미사용</td>
+            <td>-</td>
+            <td><strong>예비 입력 핀:</strong> 부팅 시 Pull-Up 입력으로 설정되지만 프로그램에서 읽지 않습니다.</td>
+          </tr>
+          <tr data-cat="out">
+            <td><strong>PC14</strong></td>
+            <td><span class="badge b-out">부하 출력</span></td>
+            <td>Output PP / Medium</td>
+            <td><span class="badge b-low">★LOW = 가열 ON</span></td>
+            <td><code>OUT[1]</code></td>
+            <td><strong>히터(Heater) 제어:</strong> 유일하게 <strong>Active-LOW</strong>로 동작합니다 (LOW일 때 가열 ON, HIGH일 때 OFF). 가열 표시등(<code>LED[1]</code>)과 항상 같이 움직입니다.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 4. 버튼 상세 로직 -->
+  <section id="buttons">
+    <h2>4. 버튼 상세 로직 표 (74HC165 5개 버튼)</h2>
+    <p class="section-desc">모든 조작 버튼은 74HC165 시프트 레지스터를 통해 읽히며, 노이즈를 걸러내는 <strong>디바운스 시간 50 ms(0.05초)</strong>와 <strong>길게 누름 판정 2,000 ms(2초)</strong> 규칙이 공통 적용됩니다.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>버튼 (내부 인덱스)</th>
+            <th>74HC165 비트</th>
+            <th>누르는 방식</th>
+            <th>현재 모드</th>
+            <th>실행 동작</th>
+            <th>화면(FND) / 부저 / 저장 효과</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td rowspan="2"><strong>DOWN 버튼 (▼)</strong><br><code>IN[0]</code> (<code>0x200000B8</code>)</td>
+            <td rowspan="2">Bit 0</td>
+            <td><strong>2초 길게 누름</strong><br>(+ <code>IN[1]</code> 눌림 상태)</td>
+            <td>운전 화면 (<code>Menu 0</code>)</td>
+            <td><strong>세척 모드(CL) 시작!</strong> (<code>MainFSM = 100</code>)</td>
+            <td>화면 <code>CL </code> 고정 표시 → 온수 1초 선행 후 <code>OUT[2]</code> 5초 + <code>OUT[5]</code> 6초 가동 → 완료음 3회</td>
+          </tr>
+          <tr>
+            <td>짧게 누름 (50ms)</td>
+            <td>설정 모드 (<code>Menu 1~3</code>)</td>
+            <td>현재 선택된 설정값 1 감소:<br>• <code>b</code>(Menu 1): 최소 <code>1</code> (0.1초)까지<br>• <code>n</code>(Menu 2): 최소 <code>10</code> (1.0초)까지<br>• <code>h</code>(Menu 3): 최소 <code>60</code> (°C)까지</td>
+            <td>변경된 숫자 FND 즉시 반영 / 부저 50 ms</td>
+          </tr>
+          <tr>
+            <td rowspan="2"><strong>UP 버튼 (▲)</strong><br><code>IN[1]</code> (<code>0x200000C8</code>)</td>
+            <td rowspan="2">Bit 1</td>
+            <td><code>IN[0]</code> 2초 누름과 동시 누름</td>
+            <td>운전 화면 (<code>Menu 0</code>)</td>
+            <td>세척 모드 진입 조합 조건으로 사용</td>
+            <td>세척 모드 시작 (<code>CL </code>)</td>
+          </tr>
+          <tr>
+            <td>짧게 누름 (50ms)</td>
+            <td>설정 모드 (<code>Menu 1~3</code>)</td>
+            <td>현재 선택된 설정값 1 증가:<br>• <code>b</code>(Menu 1): <code>val + 20 &lt; Param2</code> 이고 <code>val ≤ 98</code>일 때 증가 (최대 <code>Param2 - 21</code>, 9.9초)<br>• <code>n</code>(Menu 2): 최대 <code>99</code> (9.9초)까지<br>• <code>h</code>(Menu 3): 최대 <code>95</code> (°C)까지</td>
+            <td>변경된 숫자 FND 즉시 반영 / 부저 50 ms</td>
+          </tr>
+          <tr>
+            <td rowspan="3"><strong>SET / MENU 버튼</strong><br><code>IN[2]</code> (<code>0x200000D8</code>)</td>
+            <td rowspan="3">Bit 2</td>
+            <td><strong>2초 길게 누름</strong></td>
+            <td>운전 화면 (<code>Menu 0</code>)</td>
+            <td><strong>설정 모드 진입</strong> (<code>Menu = 1</code>)</td>
+            <td>온도 자동 표시 중지 → <code>b8.0</code> 표시 / 부저 50 ms</td>
+          </tr>
+          <tr>
+            <td>짧게 누름 (50ms)</td>
+            <td>설정 모드 (<code>Menu 1~3</code>)</td>
+            <td><strong>현재 항목 Flash 저장 후 다음 메뉴 이동</strong> (<code>1→2→3→1</code>)<br>※ 자동 보정: <code>Menu 2</code> 저장 시 <code>Param1 + 9 ≥ Param2</code>이면 <code>Param1 = Param2 - 10</code>으로 조정. 매 저장 시 <code>Param4 = Param3 - 3</code>, <code>Param5 = 70</code>으로 기록.</td>
+            <td>Flash <code>0x0800F000</code> 소거·재기록 (10 ms 대기) → 다음 메뉴 표시 / 부저 50 ms</td>
+          </tr>
+          <tr>
+            <td><strong>2초 길게 누름</strong></td>
+            <td>설정 모드 (<code>Menu 1~3</code>)</td>
+            <td><strong>설정 모드 종료</strong> (<code>Menu = 0</code>)</td>
+            <td>화면 <code>0</code> 초기화 후 1초 내 현재 온도 표시 복귀 / 부저 50 ms</td>
+          </tr>
+          <tr>
+            <td><strong>예비 버튼</strong><br><code>IN[3]</code> (<code>0x200000E8</code>)</td>
+            <td>Bit 3</td>
+            <td>입력 스캔만 수행</td>
+            <td>전체</td>
+            <td>디바운스(50ms)·롱프레스(2초) 플래그는 갱신되나 연결된 기능 없음</td>
+            <td>동작 없음</td>
+          </tr>
+          <tr>
+            <td><strong>추출(START) 버튼</strong><br><code>IN[4]</code> (<code>0x200000F8</code>)</td>
+            <td>Bit 4</td>
+            <td>짧게 누름 (50ms)</td>
+            <td>메인 대기 (<code>State = 0</code>)</td>
+            <td><strong>조건 확인:</strong> <code>현재 온도 ≥ Param5</code> (초기 75°C / 설정 저장 후 70°C)일 때만 <strong>정상 추출 시작</strong> (<code>MainFSM = 10</code>)<br>※ 온도가 낮으면 무시됨!</td>
+            <td>부저 시작음 150 ms → 온수(<code>OUT[5]</code>) 1초 선행 후 원액(<code>OUT[2]</code>) 동시 추출 → 완료음 3회</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5. 출력·LED·화면 상세 로직 -->
+  <section id="outputs">
+    <h2>5. 출력 · 상태 LED · 7-세그먼트(FND) 상세 로직</h2>
+    <p class="section-desc">부하 출력 8개, 상태 LED 4개, 숫자 표시판(FND) 3자리의 동작 조건과 안전 보호 장치를 정리하였습니다.</p>
+
+    <h3>5.1. 부하 출력 및 상태 LED 상세 표</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>대상 (핀 / 위치)</th>
+            <th>기능 이름</th>
+            <th>켜짐 (ON) 조건</th>
+            <th>꺼짐 (OFF) 조건</th>
+            <th>안전 보호 / 특이사항</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>OUT[0]</strong> (<code>PA8</code>)</td>
+            <td>부저 (Buzzer)</td>
+            <td>• 버튼 클릭: <code>50 ms</code><br>• 추출 시작: <code>150 ms</code><br>• 추출/세척 완료: <code>300 ms × 3회</code></td>
+            <td>설정된 울림 시간 만료 시 자동 OFF</td>
+            <td>Active-HIGH. 코드 내부에 <code>300ms×1</code> 및 <code>500ms×10</code> 패턴도 구현되어 있음.</td>
+          </tr>
+          <tr>
+            <td><strong>OUT[1]</strong> (<code>PC14</code>)</td>
+            <td>히터 (Heater)</td>
+            <td><code>IN[5] == 1</code>(물 있음) <strong>AND</strong> <code>현재 온도 &lt; Param4</code> (기본 92°C)</td>
+            <td><code>현재 온도 ≥ Param3</code> (기본 95°C) <strong>OR</strong> <code>IN[5] == 0</code>(물 부족)</td>
+            <td><strong>★Active-LOW</strong> (LOW=가열, HIGH=차단). 공수 감지 시 즉시 차단. <code>LED[1]</code> 자동 연동.</td>
+          </tr>
+          <tr>
+            <td><strong>OUT[2]</strong> (<code>PA15</code>)</td>
+            <td>추출 1 (원액/미소)</td>
+            <td>• 정상 추출: 온수 1초 선행 후 <code>Param1 × 100 ms</code> (기본 8.0초)<br>• 세척 모드: 온수 1초 선행 후 <code>5,000 ms</code> (5.0초)</td>
+            <td>타이머 만료 시 자동 OFF + 완료 시 안전 재차단</td>
+            <td>Active-HIGH.</td>
+          </tr>
+          <tr>
+            <td><strong>OUT[5]</strong> (<code>PB4</code>)</td>
+            <td>추출 2 (온수/믹서)</td>
+            <td>• 정상 추출: 시작 즉시 1초 ON + <code>(Param2×100 - 1000) ms</code> (총 기본 9.0초)<br>• 세척 모드: 시작 즉시 1초 ON + <code>6,000 ms</code> (총 7.0초)</td>
+            <td>타이머 만료 시 자동 OFF + 완료 시 안전 재차단</td>
+            <td>Active-HIGH. 원액보다 1초 먼저 켜져 배관 예열/혼합 후 원액 종료 뒤까지 헹굼 역할 수행.</td>
+          </tr>
+          <tr>
+            <td><strong>OUT[6]</strong> (<code>PB6</code>)</td>
+            <td>자동 급수 밸브</td>
+            <td><code>IN[6] == 0</code>(상한 수위 미달) AND <code>OUT[6] == 0</code>일 때 ON</td>
+            <td><code>IN[6] == 1</code>(만수 도달) 시 즉시 OFF <strong>OR</strong> <code>20,000 ms</code>(20초) 경과 시 자동 OFF</td>
+            <td>Active-HIGH. 20초 타임아웃 보호 기능 내장. 급수 중 FND 왼쪽 자리 회전 애니메이션 표시.</td>
+          </tr>
+          <tr>
+            <td><strong>OUT[3, 4, 7]</strong> (<code>PB7, PB5, PB3</code>)</td>
+            <td>예비 출력 3채널</td>
+            <td>현재 코드에서 호출 없음</td>
+            <td>부팅 시 LOW 유지</td>
+            <td>하드웨어 확장 대비 테이블 등록 완료.</td>
+          </tr>
+          <tr>
+            <td><strong>PB15</strong></td>
+            <td>하트비트 LED</td>
+            <td><code>500 ms</code>마다 반전</td>
+            <td><code>500 ms</code>마다 반전</td>
+            <td>1 Hz 깜빡임 (정상 작동 표시).</td>
+          </tr>
+          <tr>
+            <td><strong>LED[0]</strong> (74HC595 B3.0)</td>
+            <td>전원 (POWER) LED</td>
+            <td>부팅 완료 즉시 ON</td>
+            <td>전원 차단 시까지 유지</td>
+            <td>Active-HIGH (버퍼 비트 1 = 점등).</td>
+          </tr>
+          <tr>
+            <td><strong>LED[1]</strong> (74HC595 B3.1)</td>
+            <td>가열 (HEATING) LED</td>
+            <td>히터(<code>OUT[1]</code>) ON일 때</td>
+            <td>히터(<code>OUT[1]</code>) OFF일 때</td>
+            <td>Active-HIGH. <code>OUT[1]</code>과 100% 동기화.</td>
+          </tr>
+          <tr>
+            <td><strong>LED[2]</strong> (74HC595 B3.2)</td>
+            <td>저수위 경고 LED</td>
+            <td><code>IN[5] == 0</code> (저수위/물 부족)</td>
+            <td><code>IN[5] == 1</code> (수위 정상)</td>
+            <td>Active-HIGH. 부팅 직후 초기 ON 후 센서 판독으로 갱신.</td>
+          </tr>
+          <tr>
+            <td><strong>LED[3]</strong> (74HC595 B3.3)</td>
+            <td>준비 완료 (READY) LED</td>
+            <td><code>IN[5] == 1</code> <strong>AND</strong> <code>현재 온도 ≥ Param5</code></td>
+            <td><code>IN[5] == 0</code> <strong>OR</strong> <code>현재 온도 &lt; Param5</code></td>
+            <td><strong>★Active-LOW</strong> (버퍼 비트 0 = 점등). 추출 버튼 사용 가능 상태를 표시.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>5.2. 앞면 3자리 숫자판(FND) 표시 예시</h3>
+    <div class="fnd-demo">
+      <div class="fnd-card">
+        <div class="fnd-digits">&nbsp;93</div>
+        <div class="fnd-caption">평소 화면: 현재 온도 (°C)<br>영하일 때 왼쪽에 <code>-</code> 표시</div>
+      </div>
+      <div class="fnd-card">
+        <div class="fnd-digits">↻93</div>
+        <div class="fnd-caption">자동 급수 중(OUT[6] ON)<br>왼쪽 6개 세그 0.5초마다 회전</div>
+      </div>
+      <div class="fnd-card">
+        <div class="fnd-digits">b8.0</div>
+        <div class="fnd-caption">Menu 1: 추출 1(원액) 시간<br>단위 0.1초 (소수점 ON)</div>
+      </div>
+      <div class="fnd-card">
+        <div class="fnd-digits">n9.0</div>
+        <div class="fnd-caption">Menu 2: 추출 2(온수) 시간<br>단위 0.1초 (소수점 ON)</div>
+      </div>
+      <div class="fnd-card">
+        <div class="fnd-digits">h95</div>
+        <div class="fnd-caption">Menu 3: 히터 목표 온도<br>단위 °C (소수점 OFF)</div>
+      </div>
+      <div class="fnd-card">
+        <div class="fnd-digits">CL&nbsp;</div>
+        <div class="fnd-caption">세척 모드 동작 중<br>완료 후 온도 화면 복귀</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 설정값 & 온도 계산 -->
+  <section id="settings">
+    <h2>6. 내부 Flash 설정 구조체 및 NTC 온도 계산 공식</h2>
+    <p class="section-desc">설정은 STM32 내부 Flash <code>0x0800F000</code> 주소(64 KB 기준 60번 페이지)에 14바이트 구조체로 저장되며, 전원을 껐다 켜도 유지됩니다.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>오프셋 (RAM 주소)</th>
+            <th>자료형</th>
+            <th>변수 의미</th>
+            <th>공장 초기값</th>
+            <th>설정 가능 범위 / 자동 계산 규칙</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>+0</code> (<code>0x20000098</code>)</td>
+            <td><code>uint8_t</code></td>
+            <td>초기화 시그니처 (Magic)</td>
+            <td><code>0x31</code> ('1')</td>
+            <td>부팅 시 <code>0x31</code>이 아니면 아래 공장 초기값을 자동으로 채우고 Flash에 기록합니다.</td>
+          </tr>
+          <tr>
+            <td><code>+2</code> (<code>0x2000009A</code>)</td>
+            <td><code>uint16_t</code></td>
+            <td><strong>Param1 (<code>b</code> 메뉴)</strong>: 추출 1(원액) 시간</td>
+            <td><strong>80</strong> (8.0초)</td>
+            <td>단위 0.1초 (<code>× 100 ms</code>). 메뉴 범위: <code>1 ~ min(Param2 - 21, 99)</code></td>
+          </tr>
+          <tr>
+            <td><code>+4</code> (<code>0x2000009C</code>)</td>
+            <td><code>uint16_t</code></td>
+            <td><strong>Param2 (<code>n</code> 메뉴)</strong>: 추출 2(온수) 총 시간</td>
+            <td><strong>90</strong> (9.0초)</td>
+            <td>단위 0.1초 (1초 선행 + <code>Param2×100 - 1000 ms</code>). 메뉴 범위: <code>10 ~ 99</code>. 저장 시 <code>Param1 ≤ Param2 - 10</code> 자동 보정.</td>
+          </tr>
+          <tr>
+            <td><code>+6</code> (<code>0x2000009E</code>)</td>
+            <td><code>uint16_t</code></td>
+            <td><strong>Param3 (<code>h</code> 메뉴)</strong>: 히터 정지(상한) 온도</td>
+            <td><strong>95</strong> (°C)</td>
+            <td>현재 온도가 이 값 이상이면 히터 OFF. 메뉴 범위: <code>60 ~ 95°C</code>.</td>
+          </tr>
+          <tr>
+            <td><code>+8</code> (<code>0x200000A0</code>)</td>
+            <td><code>uint16_t</code></td>
+            <td><strong>Param4</strong>: 히터 재가동(하한) 온도</td>
+            <td><strong>92</strong> (°C)</td>
+            <td>현재 온도가 이 값 미만이면 히터 ON. 메뉴에서 저장할 때마다 <code>Param3 - 3</code>으로 자동 계산됨 (3°C 온도차 유지).</td>
+          </tr>
+          <tr>
+            <td><code>+10</code> (<code>0x200000A2</code>)</td>
+            <td><code>uint16_t</code></td>
+            <td><strong>Param5</strong>: 출수 허용 최소 온도</td>
+            <td><strong>75</strong> (°C)<br>(저장 후 <strong>70°C</strong>)</td>
+            <td>현재 온도가 이 값 이상이어야 준비 LED(<code>LED[3]</code>) 점등 및 추출 버튼 허용. 메뉴 저장 시 <code>70</code>(<code>0x46</code>)으로 고정 기록됨.</td>
+          </tr>
+          <tr>
+            <td><code>+12</code> (<code>0x200000A4</code>)</td>
+            <td><code>uint8_t</code></td>
+            <td><strong>Param6</strong>: 예비 설정 플래그</td>
+            <td><strong>1</strong></td>
+            <td>숨김 메뉴 6번 토글용 예비 값 (현재 제어 로직 미사용).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="warn-box">
+      <strong>NTC 온도 센서 계산 공식 (<code>0x08000974</code>):</strong><br>
+      1) 1초마다 <code>PA0</code>(ADC1)에서 5 ms 간격으로 <strong>16회 측정한 평균값</strong>(0~4095)을 구합니다.<br>
+      2) 전압 환산: <code>V = (ADC평균 / 4095.0) × 3.3 V</code> (만약 <code>V ≥ 3.3 V</code>이면 센서 단선으로 보고 <code>-273.15°C</code> 반환)<br>
+      3) 저항 환산: <code>R_ntc = (V × 10000 Ω) / (3.3 - V)</code><br>
+      4) B-파라미터 온도 환산: <code>온도(°C) = 1 / ( 1/298.15 + (1/3950) × ln(R_ntc / 10000) ) - 273.15</code>
+    </div>
+  </section>
+
+  <!-- 7. 초보자용 용어 사전 -->
+  <section id="glossary">
+    <h2>7. 초보자용 쉬운 용어 사전</h2>
+    <p class="section-desc">표와 그림에 나오는 전자·임베디드 용어를 쉽게 풀어 설명합니다.</p>
+    <div class="glossary-grid">
+      <div class="glossary-item">
+        <strong>상태 머신 (State Machine)</strong>
+        기계가 해야 할 일을 "1단계 대기 → 2단계 예열 → 3단계 추출 → 4단계 완료"처럼 번호표(상태)로 나누어 순서대로 처리하는 설계 방식입니다.
+      </div>
+      <div class="glossary-item">
+        <strong>Active-HIGH / Active-LOW</strong>
+        핀에 전기(3.3V, HIGH)를 줄 때 켜지면 Active-HIGH, 반대로 전기를 0V(LOW)로 내릴 때 켜지면 Active-LOW입니다. 이 보드의 <strong>히터(PC14)</strong>와 <strong>버튼</strong>은 Active-LOW입니다.
+      </div>
+      <div class="glossary-item">
+        <strong>디바운스 (Debounce)</strong>
+        버튼을 누르거나 물결이 출렁일 때 신호가 순간적으로 떨리는 현상을 무시하고, 일정 시간(버튼 0.05초, 수위 센서 1초) 동안 안정적으로 유지될 때만 진짜 신호로 인정하는 필터입니다.
+      </div>
+      <div class="glossary-item">
+        <strong>히스테리시스 (온도차, 3°C)</strong>
+        히터가 95°C 근처에서 1초에 수십 번씩 딸깍거리며 켜졌다 꺼졌다 하지 않도록, 95°C에 꺼지고 92°C까지 식었을 때 다시 켜지게 여유 폭(3°C)을 두는 기술입니다.
+      </div>
+      <div class="glossary-item">
+        <strong>시프트 레지스터 (74HC165 / 74HC595)</strong>
+        MCU 다리(핀) 개수를 아끼기 위해, 선 3개만으로 여러 개의 버튼(74HC165)을 한 줄로 읽어오거나 여러 개의 숫자판·LED(74HC595)를 한 줄로 보내 켜는 확장 칩입니다.
+      </div>
+      <div class="glossary-item">
+        <strong>NTC 서미스터</strong>
+        온도가 올라갈수록 전기 저항값이 낮아지는 온도 센서 부품입니다. 이 보드는 25°C에서 10 kΩ, B상수 3950 규격의 센서를 사용합니다.
+      </div>
+      <div class="glossary-item">
+        <strong>내부 Flash 설정 페이지 (0x0800F000)</strong>
+        프로그램이 저장되는 비휘발성 메모리(Flash)의 뒤쪽 빈 칸을 빌려, 사용자가 바꾼 추출 시간과 목표 온도를 전원이 꺼져도 잊어버리지 않게 저장하는 공간입니다.
+      </div>
+      <div class="glossary-item">
+        <strong>Pull-Up (내부 풀업 저항)</strong>
+        센서나 스위치가 연결되지 않았을 때 핀 전압이 둥둥 뜨지 않도록 MCU 내부에서 살짝 3.3V 쪽으로 당겨 놓는 저항 설정입니다.
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  MISOControl.hex 정적 역공학 분석 기반 시각화 문서 · 작성일: 2026-12-21
+</footer>
+
+<script>
+  let currentCat = 'all';
+  function setGpioFilter(cat, btn) {
+    currentCat = cat;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterGpio();
+  }
+  function filterGpio() {
+    const q = document.getElementById('gpioSearch').value.trim().toLowerCase();
+    const rows = document.querySelectorAll('#gpioTable tbody tr');
+    rows.forEach(tr => {
+      const cats = (tr.getAttribute('data-cat') || '').split(' ');
+      const text = tr.innerText.toLowerCase();
+      const catMatch = (currentCat === 'all') || cats.includes(currentCat);
+      const qMatch = !q || text.includes(q);
+      tr.style.display = (catMatch && qMatch) ? '' : 'none';
+    });
+  }
+</script>
+</body>
+</html>
